@@ -27,6 +27,11 @@ class ViewerActivity : Activity() {
         val root = FrameLayout(this)
         root.fitsSystemWindows = true
         web = WebView(this)
+        // Dark backgrounds, so an unpainted area never flashes white.
+        root.setBackgroundColor(0xFF0E1118.toInt())
+        web.setBackgroundColor(0xFF0E1118.toInt())
+        // Draw the page in software so it doesn't fight mpv for the GPU (video still uses hardware).
+        web.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
         video = layoutInflater.inflate(R.layout.viewer_video, null) as MPVView
         root.addView(web)
         // Draw the video above the page, and keep its surface alive (parked off-screen) from the start.
@@ -113,11 +118,15 @@ class ViewerActivity : Activity() {
                 if (w < 1) {
                     video.translationX = -10000f
                 } else {
-                    val box = FrameLayout.LayoutParams(w.toInt(), h.toInt())
-                    box.leftMargin = x.toInt()
-                    box.topMargin = y.toInt()
-                    video.layoutParams = box
-                    video.translationX = 0f
+                    // Resize only when the size changes; scrolling just moves the surface.
+                    val box = video.layoutParams
+                    if (box.width != w.toInt() || box.height != h.toInt()) {
+                        box.width = w.toInt()
+                        box.height = h.toInt()
+                        video.layoutParams = box
+                    }
+                    video.translationX = x.toFloat()
+                    video.translationY = y.toFloat()
                 }
             }
         }
