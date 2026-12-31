@@ -33,7 +33,35 @@ input[type=url],input[type=text]{min-width:160px;flex:1}button{cursor:pointer;ba
 .stage:fullscreen{touch-action:none!important;user-select:none;-webkit-user-select:none}.hud{position:absolute;top:12%;left:50%;transform:translateX(-50%);z-index:20;padding:8px 14px;border-radius:999px;background:rgba(0,0,0,.7);color:#fff;font-size:15px;white-space:nowrap;pointer-events:none;opacity:0}.hud.on{opacity:1}
 .trackrow.video{height:100px}.clip.video{top:18px;height:78px;padding:0;background:#20334b}.clip.video .thumbstrip{position:absolute;inset:0;display:flex;overflow:hidden;background:none}.clip.video .thumbstrip img{flex:none;height:100%;object-position:var(--pan,50%) 50%}.clip.video .clipname{position:absolute;left:12px;top:3px}
 .stage.portrait:not(:fullscreen){width:min(100%,39.375vh)}
-</style></head>
+</style><script>
+(()=>{if(!window.Mpv)return;const all=[];let cur=null,since=0,last='';
+window.mpvVideo=url=>{const e=document.createElement('div');let t=0,d=NaN,p=true,v=1,m=false,seekUntil=0;
+ Object.assign(e.style,{position:'absolute',inset:'0'});
+ const prop=(k,get,set)=>Object.defineProperty(e,k,{get,set:set||(()=>{}),configurable:true});
+ prop('currentTime',()=>t,x=>{t=x;seekUntil=Date.now()+400;if(cur===e)Mpv.seek(x)});
+ prop('duration',()=>d);prop('paused',()=>p);prop('seeking',()=>Date.now()<seekUntil);
+ prop('volume',()=>v,x=>{v=x;apply()});prop('muted',()=>m,x=>{m=x;apply()});
+ prop('src',()=>url);prop('readyState',()=>e._ready?4:0);prop('ended',()=>!!e._end);prop('error',()=>e._err||null);
+ prop('videoWidth',()=>e._w||0);prop('videoHeight',()=>e._h||0);
+ function apply(){if(cur===e)Mpv.options(p,m?0:v*100)}
+ e.play=()=>{p=false;e._end=false;apply();return Promise.resolve()};e.pause=()=>{p=true;apply()};e.load=()=>{};
+ e._apply=apply;e._at=()=>t;
+ e._update=a=>{e._ready=true;if(Date.now()>seekUntil)t=+a[0];e._end=a[2]==='true';e._w=+a[3];e._h=+a[4];
+  if(+a[1]>0&&!(d>0)){d=+a[1];e.dispatchEvent(new Event('loadedmetadata'))}};
+ all.push(e);return e};
+setInterval(()=>{const live=all.filter(e=>e.isConnected);
+ const next=live.find(e=>e.style.display!=='none')||live.find(e=>!(e.duration>0)&&!e._err)||(live.includes(cur)?cur:live[0]);
+ if(next!==cur){cur=next;since=Date.now();if(cur){Mpv.load(cur.src,cur._at());cur._apply()}}
+ if(cur){const a=Mpv.state(cur.src);if(a){since=Date.now();cur._update(a.split('|'))}
+  else if(!(cur.duration>0)&&Date.now()-since>30000){cur._err={code:2};cur.dispatchEvent(new Event('error'))}}
+ const st=document.getElementById('stage');let box='0,0,0,0,0,0';
+ if(cur&&st&&cur.style.display!=='none'){const r=st.getBoundingClientRect(),k=devicePixelRatio,
+  x=parseFloat(cur.style.objectPosition);
+  box=[r.left*k,r.top*k,r.width*k,r.height*k,cur.style.objectFit==='cover'?1:0,isNaN(x)?0:x/50-1].join(',')}
+ if(box!==last){last=box;Mpv.place(...box.split(',').map(Number))}},100);
+})();
+</script>
+</head>
 <body><main>
 <div class="top"><div><h1>🎬 Stream Timeline Studio</h1><div class="sub">Multi-track video + audio editor · interactive timeline preview</div></div><span class="sub">No source-file download</span></div>
 
@@ -106,6 +134,7 @@ function nativeHlsSupported(el){
            el.canPlayType('application/x-mpegURL'));
 }
 function makeMedia(url,type){
+ if(type==='video'&&window.mpvVideo&&!url.startsWith('blob:'))return mpvVideo(url);
  const el=document.createElement(type==='video'?'video':'audio');
  el.crossOrigin='anonymous';el.preload='auto';el.playsInline=true;
  if(isHlsUrl(url)){
