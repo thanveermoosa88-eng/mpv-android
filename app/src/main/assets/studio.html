@@ -61,6 +61,14 @@ setInterval(()=>{const live=all.filter(e=>e.isConnected);
  if(box!==last){last=box;Mpv.place(...box.split(',').map(Number))}},100);
 })();
 </script>
+<style>.stage.appfs{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;margin:0!important;aspect-ratio:auto!important;border-radius:0!important;z-index:9999!important}</style>
+<script>
+(()=>{if(!window.Mpv)return;let full=null;const fire=()=>document.dispatchEvent(new Event('fullscreenchange'));
+Object.defineProperty(document,'fullscreenElement',{get:()=>full,configurable:true});
+HTMLElement.prototype.requestFullscreen=function(){full=this;this.classList.add('appfs');fire();return Promise.resolve()};
+document.exitFullscreen=window.exitFs=()=>{if(full){full.classList.remove('appfs');full=null;fire()}return Promise.resolve()};
+})();
+</script>
 </head>
 <body><main>
 <div class="top"><div><h1>🎬 Stream Timeline Studio</h1><div class="sub">Multi-track video + audio editor · interactive timeline preview</div></div><span class="sub">No source-file download</span></div>
