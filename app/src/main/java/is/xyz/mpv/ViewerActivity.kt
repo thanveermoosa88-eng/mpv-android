@@ -39,9 +39,9 @@ class ViewerActivity : Activity() {
         MPVLib.setOptionString("keep-open", "yes")
         // Lighter rendering, hardware decoding and a bigger network buffer for this phone.
         for ((name, value) in listOf(
-            "hwdec" to "mediacodec,mediacodec-copy", "scale" to "bilinear", "dscale" to "bilinear",
+            "hwdec" to "mediacodec,mediacodec-copy", "scale" to "spline36", "dscale" to "mitchell",
             "deband" to "no", "interpolation" to "no", "framedrop" to "vo", "cache" to "yes",
-            "demuxer-max-bytes" to "64MiB", "cache-pause-wait" to "2", "hls-bitrate" to "5000000"
+            "demuxer-max-bytes" to "64MiB", "cache-pause-wait" to "1", "hls-bitrate" to "max"
         )) MPVLib.setOptionString(name, value)
 
         web.settings.javaScriptEnabled = true
@@ -68,8 +68,8 @@ class ViewerActivity : Activity() {
     inner class Bridge {
         @JavascriptInterface
         fun load(url: String, start: Double) {
+            MPVLib.setPropertyString("start", if (start > 0) start.toString() else "none")
             MPVLib.command(arrayOf("loadfile", url))
-            if (start > 0) video.postDelayed({ seek(start) }, 1500)
         }
 
         @JavascriptInterface
@@ -97,10 +97,11 @@ class ViewerActivity : Activity() {
 
         @JavascriptInterface
         fun grab(): String {
+            val time = MPVLib.getPropertyDouble("time-pos") ?: return ""
             val frame = MPVLib.grabThumbnail(160) ?: return ""
             val out = java.io.ByteArrayOutputStream()
             frame.compress(android.graphics.Bitmap.CompressFormat.JPEG, 70, out)
-            return "data:image/jpeg;base64," +
+            return "$time|data:image/jpeg;base64," +
                 android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
         }
 
