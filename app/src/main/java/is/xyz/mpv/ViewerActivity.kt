@@ -29,8 +29,10 @@ class ViewerActivity : Activity() {
         web = WebView(this)
         video = layoutInflater.inflate(R.layout.viewer_video, null) as MPVView
         root.addView(web)
-        root.addView(video, FrameLayout.LayoutParams(1, 1))
-        video.visibility = View.INVISIBLE
+        // Draw the video above the page, and keep its surface alive (parked off-screen) from the start.
+        video.setZOrderOnTop(true)
+        root.addView(video, FrameLayout.LayoutParams(16, 16))
+        video.translationX = -10000f
         setContentView(root)
         video.initialize(filesDir.path, cacheDir.path)
         MPVLib.setOptionString("idle", "yes")
@@ -92,15 +94,23 @@ class ViewerActivity : Activity() {
             MPVLib.setPropertyString("video-align-x", align.toString())
             runOnUiThread {
                 if (w < 1) {
-                    video.visibility = View.INVISIBLE
+                    video.translationX = -10000f
                 } else {
                     val box = FrameLayout.LayoutParams(w.toInt(), h.toInt())
                     box.leftMargin = x.toInt()
                     box.topMargin = y.toInt()
                     video.layoutParams = box
-                    video.visibility = View.VISIBLE
+                    video.translationX = 0f
                 }
             }
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        web.evaluateJavascript("document.fullscreenElement ? (exitFs(), true) : false") {
+            if (it != "true") finish()
         }
     }
 
