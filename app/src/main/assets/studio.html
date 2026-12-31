@@ -51,11 +51,11 @@ window.mpvVideo=url=>{const e=document.createElement('div');let t=0,d=NaN,p=true
  all.push(e);return e};
 let lastGrab=0;
 function grab(e){const now=Date.now(),x=items.find(i=>i.el===e);
- if(!x||!x.ready||e._wait||now<seekUntilOf(e)+600||now-lastGrab<1500)return;
- const t=e.currentTime,f=x.frames||(x.frames=[]),gap=Math.max(1,e.duration/120);
+ if(!x||!x.ready||e._wait||!e.paused||now<seekUntilOf(e)+600||now-lastGrab<500)return;
+ const t=e.currentTime,f=x.frames||(x.frames=[]),gap=.5;
  if(f.some(o=>Math.abs(o.t-t)<gap))return;
- lastGrab=now;const src=Mpv.grab();if(!src)return;
- const at=f.findIndex(o=>o.t>t);f.splice(at<0?f.length:at,0,{t,src});refreshStrips(f)}
+ lastGrab=now;const r=Mpv.grab();if(!r)return;const n=r.indexOf('|'),at_t=+r.slice(0,n),src=r.slice(n+1);
+ const at=f.findIndex(o=>o.t>at_t);f.splice(at<0?f.length:at,0,{t:at_t,src});refreshStrips(f)}
 const seekUntilOf=e=>e._seekUntil();
 setInterval(()=>{const live=all.filter(e=>e.isConnected);
  const next=live.find(e=>e.style.display!=='none')||live.find(e=>!(e.duration>0)&&!e._err)||(live.includes(cur)?cur:live[0]);
@@ -244,6 +244,7 @@ function drawStrip(c,x){
  for(let left=0,k=0;left<width;left+=w){
   const t=x.trim+Math.min(left+w/2,width)/px;
   while(k<x.frames.length-1&&Math.abs(x.frames[k+1].t-t)<=Math.abs(x.frames[k].t-t))k++;
+  if(el._update&&Math.abs(x.frames[k].t-t)>Math.max(1,w/px/2)){const gap=document.createElement('span');gap.style.cssText='display:inline-block;width:'+w+'px';strip.append(gap);continue}
   const im=document.createElement('img');im.src=x.frames[k].src;im.draggable=false;im.style.width=w+'px';im.style.objectFit=cover?'cover':'fill';strip.append(im);
  }
  c.prepend(strip);
