@@ -14,14 +14,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 <activity
-    android:name=".ViewerActivity"
-    android:exported="true"
-    android:label="Timeline Studio"
-    android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden">
-    <intent-filter>
-        <action android:name="android.intent.action.MAIN" />
-        <category android:name="android.intent.category.LAUNCHER" />
-    </intent-filter>
+    
 </activity>
     <application
         android:allowBackup="true"
@@ -271,6 +264,16 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/config_file_paths" />
         </provider>
+        <activity
+    android:name=".ViewerActivity"
+    android:exported="true"
+    android:label="Timeline Studio"
+    android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+    </intent-filter>
+</activity>
     </application>
 
 </manifest>
