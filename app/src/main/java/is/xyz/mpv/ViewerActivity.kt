@@ -37,6 +37,12 @@ class ViewerActivity : Activity() {
         video.initialize(filesDir.path, cacheDir.path)
         MPVLib.setOptionString("idle", "yes")
         MPVLib.setOptionString("keep-open", "yes")
+        // Lighter rendering, hardware decoding and a bigger network buffer for this phone.
+        for ((name, value) in listOf(
+            "hwdec" to "mediacodec,mediacodec-copy", "scale" to "bilinear", "dscale" to "bilinear",
+            "deband" to "no", "interpolation" to "no", "framedrop" to "vo", "cache" to "yes",
+            "demuxer-max-bytes" to "64MiB", "cache-pause-wait" to "2", "hls-bitrate" to "5000000"
+        )) MPVLib.setOptionString(name, value)
 
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
@@ -85,7 +91,17 @@ class ViewerActivity : Activity() {
             val end = MPVLib.getPropertyBoolean("eof-reached") ?: false
             val w = MPVLib.getPropertyString("width") ?: "0"
             val h = MPVLib.getPropertyString("height") ?: "0"
-            return "$time|$length|$end|$w|$h"
+            val wait = MPVLib.getPropertyBoolean("paused-for-cache") ?: false
+            return "$time|$length|$end|$w|$h|$wait"
+        }
+
+        @JavascriptInterface
+        fun grab(): String {
+            val frame = MPVLib.grabThumbnail(160) ?: return ""
+            val out = java.io.ByteArrayOutputStream()
+            frame.compress(android.graphics.Bitmap.CompressFormat.JPEG, 70, out)
+            return "data:image/jpeg;base64," +
+                android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
         }
 
         @JavascriptInterface
