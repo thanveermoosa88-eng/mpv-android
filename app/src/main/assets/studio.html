@@ -38,21 +38,29 @@ input[type=url],input[type=text]{min-width:160px;flex:1}button{cursor:pointer;ba
 window.mpvVideo=url=>{const e=document.createElement('div');let t=0,d=NaN,p=true,v=1,m=false,seekUntil=0;
  Object.assign(e.style,{position:'absolute',inset:'0'});
  const prop=(k,get,set)=>Object.defineProperty(e,k,{get,set:set||(()=>{}),configurable:true});
- prop('currentTime',()=>t,x=>{t=x;seekUntil=Date.now()+400;if(cur===e)Mpv.seek(x)});
+ prop('currentTime',()=>!p&&e._ready&&!e._wait&&!e._end&&cur===e&&Date.now()>=seekUntil?t+Math.min(.3,(Date.now()-e._stamp)/1000):t,x=>{t=x;seekUntil=Date.now()+400;if(cur===e)Mpv.seek(x)});
  prop('duration',()=>d);prop('paused',()=>p);prop('seeking',()=>Date.now()<seekUntil);
  prop('volume',()=>v,x=>{v=x;apply()});prop('muted',()=>m,x=>{m=x;apply()});
- prop('src',()=>url);prop('readyState',()=>e._ready?4:0);prop('ended',()=>!!e._end);prop('error',()=>e._err||null);
+ prop('src',()=>url);prop('readyState',()=>e._ready?(e._wait?1:4):0);prop('ended',()=>!!e._end);prop('error',()=>e._err||null);
  prop('videoWidth',()=>e._w||0);prop('videoHeight',()=>e._h||0);
  function apply(){if(cur===e)Mpv.options(p,m?0:v*100)}
  e.play=()=>{p=false;e._end=false;apply();return Promise.resolve()};e.pause=()=>{p=true;apply()};e.load=()=>{};
- e._apply=apply;e._at=()=>t;
- e._update=a=>{e._ready=true;if(Date.now()>seekUntil)t=+a[0];e._end=a[2]==='true';e._w=+a[3];e._h=+a[4];
+ e._apply=apply;e._seekUntil=()=>seekUntil;e._at=()=>t;
+ e._update=a=>{e._ready=true;e._wait=a[5]==='true';e._stamp=Date.now();if(Date.now()>seekUntil)t=+a[0];e._end=a[2]==='true';e._w=+a[3];e._h=+a[4];
   if(+a[1]>0&&!(d>0)){d=+a[1];e.dispatchEvent(new Event('loadedmetadata'))}};
  all.push(e);return e};
+let lastGrab=0;
+function grab(e){const now=Date.now(),x=items.find(i=>i.el===e);
+ if(!x||!x.ready||e._wait||now<seekUntilOf(e)+600||now-lastGrab<1500)return;
+ const t=e.currentTime,f=x.frames||(x.frames=[]),gap=Math.max(1,e.duration/120);
+ if(f.some(o=>Math.abs(o.t-t)<gap))return;
+ lastGrab=now;const src=Mpv.grab();if(!src)return;
+ const at=f.findIndex(o=>o.t>t);f.splice(at<0?f.length:at,0,{t,src});refreshStrips(f)}
+const seekUntilOf=e=>e._seekUntil();
 setInterval(()=>{const live=all.filter(e=>e.isConnected);
  const next=live.find(e=>e.style.display!=='none')||live.find(e=>!(e.duration>0)&&!e._err)||(live.includes(cur)?cur:live[0]);
- if(next!==cur){cur=next;since=Date.now();if(cur){Mpv.load(cur.src,cur._at());cur._apply()}}
- if(cur){const a=Mpv.state(cur.src);if(a){since=Date.now();cur._update(a.split('|'))}
+ if(next!==cur){cur=next;since=Date.now();if(cur){if(!(cur.duration>0))msg('Loading video link…');Mpv.load(cur.src,cur._at());cur._apply()}}
+ if(cur){const a=Mpv.state(cur.src);if(a){since=Date.now();cur._update(a.split('|'));grab(cur)}
   else if(!(cur.duration>0)&&Date.now()-since>30000){cur._err={code:2};cur.dispatchEvent(new Event('error'))}}
  const st=document.getElementById('stage');let box='0,0,0,0,0,0';
  if(cur&&st&&cur.style.display!=='none'){const r=st.getBoundingClientRect(),k=devicePixelRatio,
@@ -191,6 +199,7 @@ function drawPreviewFrame(ctx2,video,w,h){
  ctx2.drawImage(video,(w-dw)/2,(h-dh)/2,dw,dh);
 }
 function makeThumbnails(item){
+ if(window.Mpv&&!item.url.startsWith('blob:')){item.frames=[];return}
  // Coarse-to-fine sampling: the whole strip fills after a few frames, then sharpens.
  if(item.type!=='video')return;
  const frames=item.frames=[],v=document.createElement('video');
